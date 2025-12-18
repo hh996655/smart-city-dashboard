@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智慧城市实时监控中心</title>
+    <!-- ECharts CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <!-- 阿里巴巴普惠体 -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 50%, #0a0e27 100%);
+            color: #00ffff;
+            overflow: hidden;
+            height: 100vh;
+            position: relative;
+        }
+
+        /* 粒子背景 */
+        #particles {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* 网格背景 */
+        .grid-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image:
+                linear-gradient(rgba(0, 255, 255, 0.1) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 255, 255, 0.1) 1px, transparent 1px);
+            background-size: 50px 50px;
+            animation: gridMove 20s linear infinite;
+            z-index: 2;
+        }
+
+        @keyframes gridMove {
+            0% { transform: translate(0, 0); }
+            100% { transform: translate(50px, 50px); }
+        }
+
+        /* 全屏边框发光 */
+        .screen-border {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border: 2px solid #00ffff;
+            box-shadow: 0 0 20px #00ffff, inset 0 0 20px rgba(0, 255, 255, 0.1);
+            z-index: 10;
+            pointer-events: none;
+            animation: borderGlow 3s ease-in-out infinite alternate;
+        }
+
+        @keyframes borderGlow {
+            from { box-shadow: 0 0 20px #00ffff, inset 0 0 20px rgba(0, 255, 255, 0.1); }
+            to { box-shadow: 0 0 40px #00ffff, inset 0 0 30px rgba(0, 255, 255, 0.2); }
+        }
+
+        /* 容器布局 */
+        .container {
+            position: relative;
+            z-index: 100;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+        }
+
+        /* 顶部标题栏 */
+        .header {
+            height: 80px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            font-size: 36px;
+            font-weight: 700;
+            text-shadow: 0 0 20px #00ffff, 0 0 40px #00ffff;
+            animation: titleGlow 3s ease-in-out infinite alternate;
+        }
+
+        @keyframes titleGlow {
+            from { text-shadow: 0 0 20px #00ffff, 0 0 40px #00ffff; }
+            to { text-shadow: 0 0 30px #00ffff, 0 0 60px #00ffff; }
+        }
+
+        .datetime {
+            font-size: 20px;
+            font-weight: 500;
+            color: #00ffff;
+            text-shadow: 0 0 10px #00ffff;
+            background: rgba(0, 255, 255, 0.1);
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: 1px solid rgba(0, 255, 255, 0.3);
+        }
+
+        /* 主体内容区 */
+        .main-content {
+            flex: 1;
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        /* 通用面板样式 */
+        .panel {
+            background: rgba(10, 14, 39, 0.8);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            border: 1px solid rgba(0, 255, 255, 0.3);
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.2);
+            padding: 20px;
+            transition: all 0.3s ease;
+        }
+
+        .panel:hover {
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.4);
+            transform: translateY(-2px);
+        }
+
+        .panel-title {
+            font-size: 18px;
+            font-weight: 500;
+            margin-bottom: 15px;
+            color: #00ffff;
+            text-shadow: 0 0 10px #00ffff;
+        }
+
+        /* 左侧地图区域 */
+        .left-panel {
+            width: 30%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #map-chart {
+            flex: 1;
+            width: 100%;
+            min-height: 500px;
+        }
+
+        /* 中间数字卡片区域 */
+        .middle-panel {
+            width: 40%;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, rgba(0, 255, 255, 0.1) 0%, rgba(138, 43, 226, 0.1) 100%);
+            border: 1px solid rgba(0, 255, 255, 0.5);
+            border-radius: 12px;
+            padding: 25px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0, 255, 255, 0.3), transparent);
+            animation: shine 3s infinite;
+        }
+
+        @keyframes shine {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+
+        .stat-icon {
+            font-size: 40px;
+            margin-bottom: 15px;
+            color: #00ffff;
+            text-shadow: 0 0 15px #00ffff;
+        }
+
+        .stat-number {
+            font-size: 36px;
+            font-weight: 700;
+            color: #00ffff;
+            text-shadow: 0 0 20px #00ffff;
+            margin-bottom: 5px;
+        }
+
+        .stat-unit {
+            font-size: 16px;
+            color: rgba(0, 255, 255, 0.7);
+        }
+
+        /* 右侧图表区域 */
+        .right-panel {
+            width: 30%;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .chart-item {
+            flex: 1;
+        }
+
+        #traffic-chart, #aqi-chart, #energy-chart {
+            width: 100%;
+            height: 100%;
+            min-height: 200px;
+        }
+
+        /* 底部信息栏 */
+        .footer {
+            height: 150px;
+            display: flex;
+            gap: 20px;
+        }
+
+        .rank-table {
+            width: 40%;
+            overflow: hidden;
+        }
+
+        .rank-table table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .rank-table th,
+        .rank-table td {
+            padding: 8px;
+            text-align: center;
+            border: 1px solid rgba(0, 255, 255, 0.3);
+            font-size: 14px;
+        }
+
+        .rank-table th {
+            background: rgba(0, 255, 255, 0.2);
+            font-weight: 500;
+        }
+
+        .rank-table td {
+            background: rgba(0, 255, 255, 0.05);
+        }
+
+        .news-slider {
+            width: 60%;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .news-content {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .news-item {
+            padding: 10px 0;
+            font-size: 16px;
+            color: #00ffff;
+            text-shadow: 0 0 5px #00ffff;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .news-item:hover {
+            color: #ffffff;
+            text-shadow: 0 0 15px #ffffff;
+            transform: translateX(10px);
+        }
+
+        /* 加载动画 */
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(0, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: #00ffff;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 1400px) {
+            .header h1 { font-size: 28px; }
+            .datetime { font-size: 16px; }
+            .stat-number { font-size: 28px; }
+        }
+
+        @media (max-width: 1024px) {
+            .main-content { flex-direction: column; }
+            .left-panel, .middle-panel, .right-panel { width: 100%; }
+            .middle-panel { grid-template-columns: repeat(2, 1fr); }
+        }
+    </style>
+</head>
+<body>
+    <!-- 全屏边框 -->
+    <div class="screen-border"></div>
+
+    <!-- 粒子背景 -->
+    <div id="particles"></div>
+
+    <!-- 网格背景 -->
+    <div class="grid-bg"></div>
+
+    <!-- 主容器 -->
+    <div class="container">
+        <!-- 顶部标题栏 -->
+        <div class="header">
+            <h1>智慧城市实时监控中心</h1>
+            <div class="datetime" id="datetime"></div>
+        </div>
+
+        <!-- 主体内容区 -->
+        <div class="main-content">
+            <!-- 左侧地图区域 -->
+            <div class="left-panel panel">
+                <div class="panel-title">城市分布与热力图</div>
+                <div id="map-chart"></div>
+            </div>
+
+            <!-- 中间数字卡片区域 -->
+            <div class="middle-panel">
+                <div class="stat-card">
+                    <div class="stat-icon">👥</div>
+                    <div class="stat-number" id="population">0</div>
+                    <div class="stat-unit">人口总量(万人)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">🚗</div>
+                    <div class="stat-number" id="vehicles">0</div>
+                    <div class="stat-unit">注册车辆(万辆)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">🌿</div>
+                    <div class="stat-number" id="environment">0</div>
+                    <div class="stat-unit">环境指数</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">⚡</div>
+                    <div class="stat-number" id="energy">0</div>
+                    <div class="stat-unit">能源消耗(万度)</div>
+                </div>
+            </div>
+
+            <!-- 右侧图表区域 -->
+            <div class="right-panel">
+                <div class="panel chart-item">
+                    <div class="panel-title">TOP 10 交通流量</div>
+                    <div id="traffic-chart"></div>
+                </div>
+                <div class="panel chart-item">
+                    <div class="panel-title">近 24h AQI 趋势</div>
+                    <div id="aqi-chart"></div>
+                </div>
+                <div class="panel chart-item">
+                    <div class="panel-title">能源消耗分布</div>
+                    <div id="energy-chart"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 底部信息栏 -->
+        <div class="footer">
+            <div class="panel rank-table">
+                <div class="panel-title">区域综合指数 TOP 8</div>
+                <div class="rank-content">
+                    <table id="rank-table">
+                        <thead>
+                            <tr>
+                                <th>排名</th>
+                                <th>区域</th>
+                                <th>综合指数</th>
+                                <th>状态</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rank-body"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="panel news-slider">
+                <div class="panel-title">实时通知与新闻</div>
+                <div class="news-content" id="news-content"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 实时日期时间更新
+        function updateDateTime() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            const weekDays = ['日', '一', '二', '三', '四', '五', '六'];
+            const week = weekDays[now.getDay()];
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const seconds = String(now.getSeconds()).padStart(2, '0');
+
+            document.getElementById('datetime').textContent =
+                `${year}年${month}月${day}日 星期${week} ${hours}:${minutes}:${seconds}`;
+        }
+        setInterval(updateDateTime, 1000);
+        updateDateTime();
+
+        // 数字滚动动画
+        function animateNumber(id, start, end, duration) {
+            const element = document.getElementById(id);
+            const startTime = performance.now();
+
+            function update(currentTime) {
+                const elapsed = currentTime - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const easeProgress = 1 - Math.pow(1 - progress, 3);
+                const current = Math.floor(start + (end - start) * easeProgress);
+
+                element.textContent = current.toLocaleString();
+
+                if (progress < 1) {
+                    requestAnimationFrame(update);
+                }
+            }
+
+            requestAnimationFrame(update);
+        }
+
+        // 模拟数据
+        let currentData = {
+            population: 1256,
+            vehicles: 389,
+            environment: 87,
+            energy: 5432,
+            traffic: [
+                { name: '朝阳区', value: 8920 },
+                { name: '海淀区', value: 7650 },
+                { name: '西城区', value: 6540 },
+                { name: '东城区', value: 5890 },
+                { name: '丰台区', value: 5230 },
+                { name: '石景山区', value: 4560 },
+                { name: '通州区', value: 4120 },
+                { name: '昌平区', value: 3890 },
+                { name: '顺义区', value: 3450 },
+                { name: '房山区', value: 3120 }
+            ],
+            aqi: Array.from({length: 24}, (_, i) => ({
+                time: `${i}:00`,
+                value: Math.floor(50 + Math.random() * 100)
+            })),
+            energy: [
+                { name: '电力', value: 45 },
+                { name: '天然气', value: 30 },
+                { name: '可再生能源', value: 18 },
+                { name: '其他', value: 7 }
+            ],
+            rank: [
+                { area: '朝阳区', index: 98.5, status: '优' },
+                { area: '海淀区', index: 95.3, status: '优' },
+                { area: '西城区', index: 92.8, status: '优' },
+                { area: '东城区', index: 90.1, status: '优' },
+                { area: '丰台区', index: 87.6, status: '良' },
+                { area: '石景山区', index: 85.2, status: '良' },
+                { area: '通州区', index: 82.9, status: '良' },
+                { area: '昌平区', index: 80.5, status: '良' }
+            ],
+            news: [
+                '【交通】朝阳区建国路发生轻微交通事故，现已处理完毕',
+                '【环境】今日空气质量良好，PM2.5浓度为45μg/m³',
+                '【能源】全市电力供应充足，预计未来3天无停电计划',
+                '【安防】新增100个智能监控摄像头，覆盖主要交通路口',
+                '【教育】智慧校园项目启动，首批20所学校将实现数字化管理',
+                '【医疗】远程医疗平台升级完成，支持更多疑难病症会诊',
+                '【绿化】今年新增城市绿地面积25万平方米，人均绿化面积提升',
+                '【交通】地铁14号线东段即将开通，缓解东部地区交通压力'
+            ]
+        };
+
+        // 初始化 ECharts 图表
+        let mapChart, trafficChart, aqiChart, energyChart;
+
+        function initMapChart() {
+            mapChart = echarts.init(document.getElementById('map-chart'));
+
+            // 使用散点图模拟地图效果（避免地图数据加载问题）
+            const option = {
+                backgroundColor: 'transparent',
+                title: { show: false },
+                tooltip: {
+                    trigger: 'item',
+                    formatter: '{b}<br>人口: {c}万人<br>指数: {d}'
+                },
+                xAxis: {
+                    type: 'value',
+                    show: false,
+                    min: 0,
+                    max: 100
+                },
+                yAxis: {
+                    type: 'value',
+                    show: false,
+                    min: 0,
+                    max: 100
+                },
+                series: [{
+                    name: '城市分布',
+                    type: 'scatter',
+                    data: [
+                        { name: '北京', value: 2154, index: 98, coord: [20, 30], size: 60 },
+                        { name: '上海', value: 2424, index: 96, coord: [60, 35], size: 65 },
+                        { name: '广州', value: 1530, index: 92, coord: [55, 70], size: 50 },
+                        { name: '深圳', value: 1343, index: 94, coord: [65, 75], size: 48 },
+                        { name: '成都', value: 1658, index: 88, coord: [30, 60], size: 52 },
+                        { name: '杭州', value: 1036, index: 85, coord: [50, 40], size: 40 },
+                        { name: '武汉', value: 1108, index: 87, coord: [45, 50], size: 42 },
+                        { name: '重庆', value: 3102, index: 86, coord: [35, 65], size: 70 },
+                        { name: '西安', value: 1020, index: 84, coord: [25, 55], size: 38 },
+                        { name: '南京', value: 931, index: 83, coord: [48, 42], size: 36 },
+                        { name: '天津', value: 1387, index: 89, coord: [22, 32], size: 45 },
+                        { name: '苏州', value: 1075, index: 86, coord: [52, 38], size: 41 }
+                    ].map(item => ({
+                        name: item.name,
+                        value: [item.coord[0], item.coord[1], item.value, item.index],
+                        symbolSize: item.size
+                    })),
+                    itemStyle: {
+                        color: new echarts.graphic.RadialGradient(0.4, 0.3, 1, [
+                            { offset: 0, color: '#00ffff' },
+                            { offset: 0.8, color: '#0066ff' },
+                            { offset: 1, color: '#000088' }
+                        ]),
+                        shadowBlur: 20,
+                        shadowColor: '#00ffff'
+                    },
+                    emphasis: {
+                        itemStyle: {
+                            shadowBlur: 30,
+                            shadowColor: '#00ffff'
+                        }
+                    }
+                }]
+            };
+
+            mapChart.setOption(option);
+        }
+
+        function initTrafficChart() {
+            trafficChart = echarts.init(document.getElementById('traffic-chart'));
+            const option = {
+                backgroundColor: 'transparent',
+                tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                xAxis: { type: 'category', data: currentData.traffic.map(item => item.name) },
+                yAxis: { type: 'value', name: '流量' },
+                series: [{
+                    name: '车辆数',
+                    type: 'bar',
+                    data: currentData.traffic.map(item => item.value),
+                    itemStyle: { color: '#00ffff' },
+                    emphasis: { itemStyle: { color: '#0066ff' } }
+                }]
+            };
+            trafficChart.setOption(option);
+        }
+
+        function initAqiChart() {
+            aqiChart = echarts.init(document.getElementById('aqi-chart'));
+            const option = {
+                backgroundColor: 'transparent',
+                tooltip: { trigger: 'axis' },
+                grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                xAxis: { type: 'category', boundaryGap: false, data: currentData.aqi.map(item => item.time) },
+                yAxis: { type: 'value', name: 'AQI' },
+                series: [{
+                    name: '空气质量',
+                    type: 'line',
+                    smooth: true,
+                    data: currentData.aqi.map(item => item.value),
+                    itemStyle: { color: '#00ff88' },
+                    areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                        { offset: 0, color: 'rgba(0, 255, 136, 0.3)' },
+                        { offset: 1, color: 'rgba(0, 255, 136, 0.05)' }
+                    ])}
+                }]
+            };
+            aqiChart.setOption(option);
+        }
+
+        function initEnergyChart() {
+            energyChart = echarts.init(document.getElementById('energy-chart'));
+            const option = {
+                backgroundColor: 'transparent',
+                tooltip: { trigger: 'item', formatter: '{a} <br/>{b} : {c}% ({d}%)' },
+                legend: { orient: 'vertical', left: 'left', data: currentData.energy.map(item => item.name) },
+                series: [{
+                    name: '能源消耗',
+                    type: 'pie',
+                    radius: ['40%', '70%'],
+                    avoidLabelOverlap: false,
+                    itemStyle: { borderRadius: 10, borderColor: '#0a0e27', borderWidth: 2 },
+                    label: { show: false, position: 'center' },
+                    emphasis: { label: { show: true, fontSize: 16, fontWeight: 'bold' } },
+                    labelLine: { show: false },
+                    data: currentData.energy
+                }]
+            };
+            energyChart.setOption(option);
+        }
+
+        // 初始化排名表格
+        function initRankTable() {
+            const tbody = document.getElementById('rank-body');
+            tbody.innerHTML = '';
+            currentData.rank.forEach((item, index) => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${index + 1}</td>
+                    <td>${item.area}</td>
+                    <td>${item.index}</td>
+                    <td>${item.status}</td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        // 初始化新闻轮播
+        function initNewsSlider() {
+            const newsContent = document.getElementById('news-content');
+            newsContent.innerHTML = '';
+            currentData.news.forEach(news => {
+                const div = document.createElement('div');
+                div.className = 'news-item';
+                div.textContent = news;
+                newsContent.appendChild(div);
+            });
+
+            // 自动滚动
+            let scrollPosition = 0;
+            setInterval(() => {
+                scrollPosition += 40;
+                if (scrollPosition >= newsContent.scrollHeight - 120) {
+                    scrollPosition = 0;
+                }
+                newsContent.style.transform = `translateY(-${scrollPosition}px)`;
+            }, 3000);
+        }
+
+        // 刷新数据
+        function refreshData() {
+            // 更新统计数字
+            const newPopulation = Math.floor(currentData.population * (0.995 + Math.random() * 0.01));
+            const newVehicles = Math.floor(currentData.vehicles * (0.995 + Math.random() * 0.01));
+            const newEnvironment = Math.floor(currentData.environment * (0.98 + Math.random() * 0.04));
+            const newEnergy = Math.floor(currentData.energy * (0.99 + Math.random() * 0.02));
+
+            animateNumber('population', currentData.population, newPopulation, 1000);
+            animateNumber('vehicles', currentData.vehicles, newVehicles, 1000);
+            animateNumber('environment', currentData.environment, newEnvironment, 1000);
+            animateNumber('energy', currentData.energy, newEnergy, 1000);
+
+            currentData.population = newPopulation;
+            currentData.vehicles = newVehicles;
+            currentData.environment = newEnvironment;
+            currentData.energy = newEnergy;
+
+            // 更新交通数据
+            currentData.traffic.forEach(item => {
+                item.value = Math.floor(item.value * (0.97 + Math.random() * 0.06));
+            });
+            trafficChart.setOption({ series: [{ data: currentData.traffic.map(item => item.value) }] });
+
+            // 更新 AQI 数据
+            currentData.aqi.shift();
+            currentData.aqi.push({
+                time: `${currentData.aqi.length}:00`,
+                value: Math.floor(50 + Math.random() * 100)
+            });
+            aqiChart.setOption({
+                xAxis: { data: currentData.aqi.map(item => item.time) },
+                series: [{ data: currentData.aqi.map(item => item.value) }]
+            });
+
+            // 更新能源数据
+            currentData.energy.forEach(item => {
+                item.value = Math.floor(item.value * (0.95 + Math.random() * 0.1));
+            });
+            const total = currentData.energy.reduce((sum, item) => sum + item.value, 0);
+            currentData.energy.forEach(item => {
+                item.value = Math.round((item.value / total) * 100);
+            });
+            energyChart.setOption({ series: [{ data: currentData.energy }] });
+
+            // 更新排名数据
+            currentData.rank.forEach(item => {
+                item.index = parseFloat((item.index * (0.98 + Math.random() * 0.04)).toFixed(1));
+            });
+            currentData.rank.sort((a, b) => b.index - a.index);
+            initRankTable();
+        }
+
+        // 初始化粒子背景
+        function initParticles() {
+            const canvas = document.createElement('canvas');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            document.getElementById('particles').appendChild(canvas);
+
+            const ctx = canvas.getContext('2d');
+            const particles = [];
+            const particleCount = 100;
+
+            for (let i = 0; i < particleCount; i++) {
+                particles.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    radius: Math.random() * 2 + 1,
+                    color: `rgba(0, 255, 255, ${Math.random() * 0.5 + 0.3})`,
+                    speedX: Math.random() * 0.5 - 0.25,
+                    speedY: Math.random() * 0.5 - 0.25
+                });
+            }
+
+            function animate() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                particles.forEach(p => {
+                    p.x += p.speedX;
+                    p.y += p.speedY;
+
+                    if (p.x < 0 || p.x > canvas.width) p.speedX *= -1;
+                    if (p.y < 0 || p.y > canvas.height) p.speedY *= -1;
+
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = p.color;
+                    ctx.fill();
+                });
+
+                // 连接靠近的粒子
+                for (let i = 0; i < particles.length; i++) {
+                    for (let j = i + 1; j < particles.length; j++) {
+                        const dx = particles[i].x - particles[j].x;
+                        const dy = particles[i].y - particles[j].y;
+                        const distance = Math.sqrt(dx * dx + dy * dy);
+
+                        if (distance < 100) {
+                            ctx.beginPath();
+                            ctx.strokeStyle = `rgba(0, 255, 255, ${0.3 * (1 - distance / 100)})`;
+                            ctx.lineWidth = 0.5;
+                            ctx.moveTo(particles[i].x, particles[i].y);
+                            ctx.lineTo(particles[j].x, particles[j].y);
+                            ctx.stroke();
+                        }
+                    }
+                }
+
+                requestAnimationFrame(animate);
+            }
+
+            animate();
+
+            // 响应窗口大小变化
+            window.addEventListener('resize', () => {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            });
+        }
+
+        // 初始化所有组件
+        window.addEventListener('load', () => {
+            initParticles();
+            initMapChart();
+            initTrafficChart();
+            initAqiChart();
+            initEnergyChart();
+            initRankTable();
+            initNewsSlider();
+
+            // 初始数字动画
+            animateNumber('population', 0, currentData.population, 2000);
+            animateNumber('vehicles', 0, currentData.vehicles, 2000);
+            animateNumber('environment', 0, currentData.environment, 2000);
+            animateNumber('energy', 0, currentData.energy, 2000);
+
+            // 每 8 秒刷新一次数据
+            setInterval(refreshData, 8000);
+        });
+
+        // 响应窗口大小变化
+        window.addEventListener('resize', () => {
+            mapChart && mapChart.resize();
+            trafficChart && trafficChart.resize();
+            aqiChart && aqiChart.resize();
+            energyChart && energyChart.resize();
+        });
+    </script>
+</body>
+</html>
